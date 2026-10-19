@@ -2,11 +2,10 @@
 
 public class WorkbenchSlot : MonoBehaviour
 {
-    // YENİ: Ən son hansı slotdan silah götürüldüyünü yadda saxlayır
     private static WorkbenchSlot lastPickedSlot;
 
     [Header("Visual Reference")]
-    [SerializeField] private GameObject weaponOnSlot; // Bu konkret slotdakı vizual silah
+    [SerializeField] private GameObject weaponOnSlot; // Masadakı vizual silah
 
     private bool isPlayerInRange = false;
     private WeaponController playerWeaponController;
@@ -55,11 +54,11 @@ public class WorkbenchSlot : MonoBehaviour
     {
         if (playerWeaponController == null) return;
 
-        // Slotda silah yoxdursa və ya artıq götürülübsə qarşısını alırıq
+        // Slotda silah yoxdursa və ya artıq götürülübsə ləğv et
         if (weaponOnSlot != null && !weaponOnSlot.activeSelf) return;
 
-        // --- YENİ: SWAP (Yerdəyişmə) MƏNTİQİ ---
-        // Əgər əvvəl başqa slotdan silah götürmüşdüksə, həmin silahı masaya qaytarırıq
+        // --- SWAP (Yerdəyişmə) MƏNTİQİ ---
+        // Əvvəlki slotun silahını masaya qaytarırıq
         if (lastPickedSlot != null && lastPickedSlot != this)
         {
             if (lastPickedSlot.weaponOnSlot != null)
@@ -67,20 +66,21 @@ public class WorkbenchSlot : MonoBehaviour
                 lastPickedSlot.weaponOnSlot.SetActive(true);
             }
         }
-        // ----------------------------------------
 
-        Debug.Log($"[WORKBENCH] {gameObject.name} üçün E basıldı. Silah verilir.");
-
-        // Oyunçunun silahını aktivləşdiririk
-        playerWeaponController.SetArmedState(true);
-
-        // Yalnız BU slotdakı vizual silahı söndürürük
+        // 1. Masadakı vizual silahı söndürürük
         if (weaponOnSlot != null)
         {
             weaponOnSlot.SetActive(false);
         }
 
-        // YENİ: Bu slotu son istifadə olunan kimi yadda saxlayırıq
+        // 2. WeaponController vəziyyətini resetləyib məcburi aktivləşdiririk
+        // (Bu reset ikinci slotda silahın yoxa çıxma/toggle problemini tam həll edir)
+        playerWeaponController.SetArmedState(false);
+        playerWeaponController.SetArmedState(true);
+
+        Debug.Log($"[WORKBENCH] {gameObject.name} üçün E basıldı. Silah təyin olundu.");
+
+        // 3. Bu slotu son istifadə olunan kimi yadda saxlayırıq
         lastPickedSlot = this;
     }
 }
