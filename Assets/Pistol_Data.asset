@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: Pistol_Data
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
   weaponName: Pistol
+  weaponPrefab: {fileID: 552533437212113617, guid: 1581caefcdfb61a4683fd45c58c0d82b,
+    type: 3}
   fireMode: 0
   maxAmmo: 30
   fireRate: 0.1
@@ -25,4 +27,3 @@ MonoBehaviour:
   reloadSound: {fileID: 0}
   weaponAnimatorOverride: {fileID: 22100000, guid: a3416de291d585941b5d82e2ff36ca4b,
     type: 2}
-  weaponAnimationID: 0

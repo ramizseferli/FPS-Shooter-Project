@@ -12,6 +12,7 @@ public class WeaponData : ScriptableObject
 {
     [Header("Weapon Identity")]
     public string weaponName;
+    public GameObject weaponPrefab;
     public FireMode fireMode = FireMode.FullyAuto;
 
     [Header("Shooting Settings")]
@@ -29,9 +30,6 @@ public class WeaponData : ScriptableObject
     public AudioClip shootSound;
     public AudioClip reloadSound;
 
-    // --- YENİ ƏLAVƏ EDİLƏNLƏR (ANIMATION) ---
     [Header("Animations")]
-    public AnimatorOverrideController weaponAnimatorOverride; // 1-ci Üsul üçün (Ən rahatı)
-    // VƏ YA
-    public int weaponAnimationID; // 2-ci Üsul üçün (Integer ilə)
+    public AnimatorOverrideController weaponAnimatorOverride;
 }

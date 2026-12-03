@@ -2,16 +2,16 @@
 using System.Collections;
 using UnityEngine;
 
-[ExecuteInEditMode] // Editor rejimində (Play olmadan) OnValidate və dəyişikliklərin işləməsi üçün
+[ExecuteInEditMode]
 public class WeaponController : MonoBehaviour
 {
-    [Header("Weapon Data Connection")]
+    [Header("Weapon Data & Spawn")]
     [SerializeField] private WeaponData weaponData;
+    [SerializeField] private Transform weaponSpawnPoint; // Silahın yaranacağı nöqtə (Gun_Offset)
+    [SerializeField] private GameObject currentWeaponInstance;
     [SerializeField] private int currentAmmo;
 
-    [Header("Weapon toggle settings")]
-    [SerializeField] private Animator animator;
-    [SerializeField] private GameObject weaponMesh;
+    [Header("Weapon Toggle Settings")]
     [SerializeField] private bool isArmed = false;
 
     [Header("Raycast / Shooting Settings")]
@@ -20,7 +20,9 @@ public class WeaponController : MonoBehaviour
     [SerializeField] private float range = 100f;
     [SerializeField] private float damage = 20f;
 
-    // Events
+    // Events (Digər sistemlər yalnız bunları dinləyəcək)
+    public event Action<WeaponData> OnWeaponEquipped;
+    public event Action<bool> OnArmedStateChanged;
     public event Action OnFired;
     public event Action<int, int> OnAmmoChanged;
 
@@ -30,36 +32,23 @@ public class WeaponController : MonoBehaviour
     private float nextTimeToFire;
     private float reloadTime;
     private bool isReloading = false;
+    private bool wasArmedBeforeClimb = false;
     private FireMode fireMode;
 
-    // 1. UNITY LIFECYCLE
-    public void Awake()
-    {
-        InitializeWeaponData();
-    }
+    private Coroutine reloadCoroutine;
+    private Coroutine burstCoroutine;
 
-    public void InitializeWeaponData()
+    // 1. UNITY LIFECYCLE
+    private void Awake()
     {
         if (weaponData != null)
         {
-            maxAmmo = weaponData.maxAmmo;
-            fireRate = weaponData.fireRate;
-            range = weaponData.range;
-            damage = weaponData.damage;
-            reloadTime = weaponData.reloadTime;
-            fireMode = weaponData.fireMode;
-
-            currentAmmo = maxAmmo;
-        }
-        else
-        {
-            Debug.LogError($"{gameObject.name} üzərində WeaponData təyin olunmayıb");
+            InitializeWeaponData();
         }
     }
 
     private void Start()
     {
-        // Play rejimindən kənarda (Editor Mode) Runtime yoxlamaları etməyə ehtiyac yoxdur
         if (!Application.isPlaying) return;
 
         if (cameraTransform == null && Camera.main != null)
@@ -67,8 +56,21 @@ public class WeaponController : MonoBehaviour
             cameraTransform = Camera.main.transform;
         }
 
-        SetArmedState(isArmed);
-        OnAmmoChanged?.Invoke(currentAmmo, maxAmmo);
+        if (weaponData != null)
+        {
+            if (currentWeaponInstance == null && weaponData.weaponPrefab != null && weaponSpawnPoint != null)
+            {
+                currentWeaponInstance = Instantiate(weaponData.weaponPrefab, weaponSpawnPoint);
+            }
+
+            OnWeaponEquipped?.Invoke(weaponData);
+            SetArmedState(isArmed);
+            OnAmmoChanged?.Invoke(currentAmmo, maxAmmo);
+        }
+        else
+        {
+            SetArmedState(false);
+        }
     }
 
     private void OnEnable()
@@ -87,26 +89,54 @@ public class WeaponController : MonoBehaviour
         LedgeDetector.OnClimbFinished -= HandleClimbFinished;
     }
 
-    // Inspector-da isArmed dəyişənini dəyişən an (Play-də və ya Edit-də fərq etməz) işə düşür
+#if UNITY_EDITOR
     private void OnValidate()
     {
         UnityEditor.EditorApplication.delayCall += () =>
         {
             if (this != null)
             {
-                UpdateVisualsEditorMode();
+                UpdateVisuals();
             }
         };
     }
+#endif
 
     // 2. PUBLIC METHODS
+    public void EquipWeapon(WeaponData newWeaponData, bool equipArmed = true)
+    {
+        if (newWeaponData == null) return;
+
+        CancelActiveActions();
+
+        if (currentWeaponInstance != null)
+        {
+            Destroy(currentWeaponInstance);
+            currentWeaponInstance = null;
+        }
+
+        weaponData = newWeaponData;
+        InitializeWeaponData();
+
+        if (weaponData.weaponPrefab != null && weaponSpawnPoint != null)
+        {
+            currentWeaponInstance = Instantiate(weaponData.weaponPrefab, weaponSpawnPoint);
+        }
+
+        OnWeaponEquipped?.Invoke(weaponData);
+        SetArmedState(equipArmed);
+        OnAmmoChanged?.Invoke(currentAmmo, maxAmmo);
+    }
+
     public void TryShoot()
     {
+        if (weaponData == null) return;
+
         if (isArmed && Time.time >= nextTimeToFire && currentAmmo > 0 && !isReloading)
         {
             if (fireMode == FireMode.Burst)
             {
-                StartCoroutine(BurstShootCorotine());
+                burstCoroutine = StartCoroutine(BurstShootCoroutine());
             }
             else
             {
@@ -117,52 +147,100 @@ public class WeaponController : MonoBehaviour
 
     public void TryReload()
     {
+        if (weaponData == null) return;
+
         if (isArmed && !isReloading && currentAmmo < maxAmmo)
         {
-            StartCoroutine(ReloadCoroutine());
+            reloadCoroutine = StartCoroutine(ReloadCoroutine());
         }
     }
 
     public void SetArmedState(bool armed)
     {
-        isArmed = armed;
-        UpdateVisualsEditorMode();
-
-        if (Application.isPlaying && animator != null)
+        if (armed && weaponData == null)
         {
-            animator.SetBool("IsArmed", isArmed);
+            armed = false;
+        }
 
-            if (animator.layerCount > 1)
-            {
-                animator.SetLayerWeight(1, isArmed ? 1f : 0f);
-            }
+        if (!armed)
+        {
+            CancelActiveActions();
+        }
+
+        isArmed = armed;
+        UpdateVisuals();
+
+        if (Application.isPlaying)
+        {
+            OnArmedStateChanged?.Invoke(isArmed);
         }
     }
 
     public void ToggleWeapon()
     {
+        if (weaponData == null) return;
         SetArmedState(!isArmed);
     }
 
     public FireMode GetFireMode() => fireMode;
+    public bool IsArmed() => isArmed;
+    public WeaponData GetCurrentWeaponData() => weaponData;
+    public GameObject GetCurrentWeaponInstance() => currentWeaponInstance;
 
-    // 3. PRIVATE METHODS / EVENT HANDLERS
-    private void UpdateVisualsEditorMode()
+    // 3. PRIVATE METHODS
+    private void InitializeWeaponData()
     {
-        if (weaponMesh != null)
+        maxAmmo = weaponData.maxAmmo;
+        fireRate = weaponData.fireRate;
+        range = weaponData.range;
+        damage = weaponData.damage;
+        reloadTime = weaponData.reloadTime;
+        fireMode = weaponData.fireMode;
+
+        currentAmmo = maxAmmo;
+    }
+
+    private void UpdateVisuals()
+    {
+        if (currentWeaponInstance != null)
         {
-            weaponMesh.SetActive(isArmed);
+            currentWeaponInstance.SetActive(isArmed);
         }
+    }
+
+    private void CancelActiveActions()
+    {
+        if (reloadCoroutine != null)
+        {
+            StopCoroutine(reloadCoroutine);
+            reloadCoroutine = null;
+        }
+
+        if (burstCoroutine != null)
+        {
+            StopCoroutine(burstCoroutine);
+            burstCoroutine = null;
+        }
+
+        isReloading = false;
     }
 
     private void HandleLedgeGrabbed()
     {
-        SetArmedState(false);
+        wasArmedBeforeClimb = isArmed;
+        if (isArmed)
+        {
+            SetArmedState(false);
+        }
     }
 
     private void HandleClimbFinished()
     {
-        SetArmedState(true);
+        if (wasArmedBeforeClimb)
+        {
+            SetArmedState(true);
+            wasArmedBeforeClimb = false;
+        }
     }
 
     private void ExecuteSingleShot()
@@ -175,7 +253,7 @@ public class WeaponController : MonoBehaviour
         OnAmmoChanged?.Invoke(currentAmmo, maxAmmo);
     }
 
-    private IEnumerator BurstShootCorotine()
+    private IEnumerator BurstShootCoroutine()
     {
         nextTimeToFire = Time.time + fireRate;
 
@@ -187,13 +265,15 @@ public class WeaponController : MonoBehaviour
                 yield return new WaitForSeconds(0.08f);
             }
         }
+
+        burstCoroutine = null;
     }
 
     private void ShootRaycast()
     {
         if (cameraTransform == null)
         {
-            Debug.LogError("Kamera Təyin olunmayıb! Raycast atıla bilmir.");
+            Debug.LogError("Kamera təyin olunmayıb! Raycast atıla bilmir.");
             return;
         }
 
@@ -217,5 +297,6 @@ public class WeaponController : MonoBehaviour
         currentAmmo = maxAmmo;
         OnAmmoChanged?.Invoke(currentAmmo, maxAmmo);
         isReloading = false;
+        reloadCoroutine = null;
     }
 }
