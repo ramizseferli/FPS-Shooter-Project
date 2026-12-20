@@ -10,6 +10,10 @@ public enum FireMode
 [CreateAssetMenu(fileName = "NewWeaponData", menuName = "Weapon System/Weapon Data")]
 public class WeaponData : ScriptableObject
 {
+    [Header("Transform Offsets")]
+    public Vector3 positionOffset;
+    public Vector3 rotationOffset;
+
     [Header("Weapon Identity")]
     public string weaponName;
     public GameObject weaponPrefab;

@@ -23,6 +23,7 @@ public class WeaponController : MonoBehaviour
     // Events (Digər sistemlər yalnız bunları dinləyəcək)
     public event Action<WeaponData> OnWeaponEquipped;
     public event Action<bool> OnArmedStateChanged;
+    public event Action<bool> OnAimStateChanged;
     public event Action OnFired;
     public event Action<int, int> OnAmmoChanged;
 
@@ -32,6 +33,7 @@ public class WeaponController : MonoBehaviour
     private float nextTimeToFire;
     private float reloadTime;
     private bool isReloading = false;
+    private bool isAiming = false;
     private bool wasArmedBeforeClimb = false;
     private FireMode fireMode;
 
@@ -58,9 +60,13 @@ public class WeaponController : MonoBehaviour
 
         if (weaponData != null)
         {
-            if (currentWeaponInstance == null && weaponData.weaponPrefab != null && weaponSpawnPoint != null)
+            if (currentWeaponInstance == null)
             {
-                currentWeaponInstance = Instantiate(weaponData.weaponPrefab, weaponSpawnPoint);
+                SpawnWeaponInstance();
+            }
+            else
+            {
+                ApplyWeaponOffsets();
             }
 
             OnWeaponEquipped?.Invoke(weaponData);
@@ -94,10 +100,15 @@ public class WeaponController : MonoBehaviour
     {
         UnityEditor.EditorApplication.delayCall += () =>
         {
-            if (this != null)
+            if (this == null) return;
+
+            if (!Application.isPlaying && weaponData != null)
             {
-                UpdateVisuals();
+                InitializeWeaponData();
+                ApplyWeaponOffsets();
             }
+
+            UpdateVisuals();
         };
     }
 #endif
@@ -107,6 +118,7 @@ public class WeaponController : MonoBehaviour
     {
         if (newWeaponData == null) return;
 
+        SetAimState(false);
         CancelActiveActions();
 
         if (currentWeaponInstance != null)
@@ -117,11 +129,7 @@ public class WeaponController : MonoBehaviour
 
         weaponData = newWeaponData;
         InitializeWeaponData();
-
-        if (weaponData.weaponPrefab != null && weaponSpawnPoint != null)
-        {
-            currentWeaponInstance = Instantiate(weaponData.weaponPrefab, weaponSpawnPoint);
-        }
+        SpawnWeaponInstance();
 
         OnWeaponEquipped?.Invoke(weaponData);
         SetArmedState(equipArmed);
@@ -155,6 +163,23 @@ public class WeaponController : MonoBehaviour
         }
     }
 
+    public void SetAimState(bool aiming)
+    {
+        if (!isArmed || weaponData == null)
+        {
+            aiming = false;
+        }
+
+        if (isAiming == aiming) return;
+
+        isAiming = aiming;
+
+        if (Application.isPlaying)
+        {
+            OnAimStateChanged?.Invoke(isAiming);
+        }
+    }
+
     public void SetArmedState(bool armed)
     {
         if (armed && weaponData == null)
@@ -164,6 +189,7 @@ public class WeaponController : MonoBehaviour
 
         if (!armed)
         {
+            SetAimState(false);
             CancelActiveActions();
         }
 
@@ -182,8 +208,18 @@ public class WeaponController : MonoBehaviour
         SetArmedState(!isArmed);
     }
 
+    [ContextMenu("Apply Weapon Offsets")]
+    public void ApplyWeaponOffsets()
+    {
+        if (currentWeaponInstance == null || weaponData == null) return;
+
+        currentWeaponInstance.transform.localPosition = weaponData.positionOffset;
+        currentWeaponInstance.transform.localRotation = Quaternion.Euler(weaponData.rotationOffset);
+    }
+
     public FireMode GetFireMode() => fireMode;
     public bool IsArmed() => isArmed;
+    public bool IsAiming() => isAiming;
     public WeaponData GetCurrentWeaponData() => weaponData;
     public GameObject GetCurrentWeaponInstance() => currentWeaponInstance;
 
@@ -198,6 +234,14 @@ public class WeaponController : MonoBehaviour
         fireMode = weaponData.fireMode;
 
         currentAmmo = maxAmmo;
+    }
+
+    private void SpawnWeaponInstance()
+    {
+        if (weaponData == null || weaponData.weaponPrefab == null || weaponSpawnPoint == null) return;
+
+        currentWeaponInstance = Instantiate(weaponData.weaponPrefab, weaponSpawnPoint);
+        ApplyWeaponOffsets();
     }
 
     private void UpdateVisuals()
@@ -280,12 +324,18 @@ public class WeaponController : MonoBehaviour
         RaycastHit hit;
         if (Physics.Raycast(cameraTransform.position, cameraTransform.forward, out hit, range, ~ignoreLayers))
         {
+            Debug.DrawLine(cameraTransform.position, hit.point, Color.red, 1.5f);
             Debug.Log($"[SHOOT] Dəydiyi obyekt: {hit.transform.name}");
+
             Target target = hit.transform.GetComponent<Target>();
             if (target != null)
             {
                 target.TakeDamage(damage);
             }
+        }
+        else
+        {
+            Debug.DrawRay(cameraTransform.position, cameraTransform.forward * range, Color.yellow, 1.5f);
         }
     }
 

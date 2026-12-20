@@ -3,6 +3,7 @@ using UnityEngine;
 public class WeaponInputHandler : MonoBehaviour
 {
     private WeaponController weaponController;
+
     private void Awake()
     {
         weaponController = GetComponent<WeaponController>();
@@ -23,15 +24,26 @@ public class WeaponInputHandler : MonoBehaviour
         }
         else if (mode == FireMode.FullyAuto)
         {
-             if (Input.GetButton("Fire1"))
-             {
+            if (Input.GetButton("Fire1"))
+            {
                 weaponController.TryShoot();
-             }
+            }
         }
+
+        if (Input.GetMouseButtonDown(1))
+        {
+            weaponController.SetAimState(true);
+        }
+        else if (Input.GetMouseButtonUp(1))
+        {
+            weaponController.SetAimState(false);
+        }
+
         if (Input.GetKeyDown(KeyCode.R))
         {
             weaponController.TryReload();
         }
+
         if (Input.GetKeyDown(KeyCode.E))
         {
             weaponController.ToggleWeapon();

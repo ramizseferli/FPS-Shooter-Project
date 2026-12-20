@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: AKM_Data
   m_EditorClassIdentifier: Assembly-CSharp::WeaponData
   weaponName: AKM
-  weaponPrefab: {fileID: 8848272398482113132, guid: 46e33208691399e49a0e48074a75464a,
+  weaponPrefab: {fileID: 9009974980291682034, guid: 1a4a9cb3cce9b14439e21174f749eab3,
     type: 3}
   fireMode: 1
   maxAmmo: 30

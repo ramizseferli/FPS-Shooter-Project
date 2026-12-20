@@ -141,6 +141,10 @@ PrefabInstance:
         type: 3}
       insertIndex: -1
       addedObject: {fileID: 7972368014834669314}
+    - targetCorrespondingSourceObject: {fileID: 100000, guid: 7c0d4d6ccc753ef45ad79c580938a86c,
+        type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4255294820510939354}
   m_SourcePrefab: {fileID: 100100000, guid: 7c0d4d6ccc753ef45ad79c580938a86c, type: 3}
 --- !u!4 &552533437211879157 stripped
 Transform:
@@ -175,3 +179,17 @@ MonoBehaviour:
   returnSpeed: 12
   weaponController: {fileID: 0}
   defaultRotationOffset: {x: -90, y: 0, z: 0}
+--- !u!114 &4255294820510939354
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 552533437212113617}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f908958c392a8b440828549709c75389, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponGripPoints
+  rightHandGrip: {fileID: 0}
+  leftHandGrip: {fileID: 0}

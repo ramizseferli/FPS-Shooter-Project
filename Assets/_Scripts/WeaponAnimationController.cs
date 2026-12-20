@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections;
+using UnityEngine;
 using UnityEngine.Animations.Rigging;
 
 public class WeaponAnimationController : MonoBehaviour
@@ -9,7 +10,10 @@ public class WeaponAnimationController : MonoBehaviour
 
     [Header("Animator Settings")]
     [SerializeField] private string upperBodyLayerName = "UpperBody";
+    [SerializeField] private string holdStateName = "Breathing";
+    [SerializeField] private string aimStateName = "Aiming";
     [SerializeField] private string shootTriggerName = "Shoot";
+    [SerializeField] private float aimBlendDuration = 0.1f;
 
     [Header("IK Settings")]
     [SerializeField] private TwoBoneIKConstraint leftHandIK;
@@ -18,6 +22,8 @@ public class WeaponAnimationController : MonoBehaviour
 
     private int upperBodyLayerIndex = -1;
     private Transform currentLeftHandGrip;
+    private bool isAiming;
+    private Coroutine returnAfterShootCoroutine;
 
     private void Awake()
     {
@@ -43,6 +49,7 @@ public class WeaponAnimationController : MonoBehaviour
 
         weaponController.OnWeaponEquipped += HandleWeaponEquipped;
         weaponController.OnArmedStateChanged += HandleArmedStateChanged;
+        weaponController.OnAimStateChanged += HandleAimStateChanged;
         weaponController.OnFired += HandleFired;
     }
 
@@ -52,6 +59,7 @@ public class WeaponAnimationController : MonoBehaviour
 
         weaponController.OnWeaponEquipped -= HandleWeaponEquipped;
         weaponController.OnArmedStateChanged -= HandleArmedStateChanged;
+        weaponController.OnAimStateChanged -= HandleAimStateChanged;
         weaponController.OnFired -= HandleFired;
     }
 
@@ -85,19 +93,64 @@ public class WeaponAnimationController : MonoBehaviour
 
     private void HandleArmedStateChanged(bool isArmed)
     {
+        if (!isArmed)
+        {
+            isAiming = false;
+            if (returnAfterShootCoroutine != null)
+            {
+                StopCoroutine(returnAfterShootCoroutine);
+                returnAfterShootCoroutine = null;
+            }
+        }
+
         if (animator != null && upperBodyLayerIndex != -1)
         {
             animator.SetLayerWeight(upperBodyLayerIndex, isArmed ? 1f : 0f);
+
+            if (isArmed)
+                animator.CrossFadeInFixedTime(holdStateName, 0.05f, upperBodyLayerIndex);
         }
 
         UpdateIKWeight(isArmed);
     }
 
+    private void HandleAimStateChanged(bool aiming)
+    {
+        isAiming = aiming;
+
+        if (animator == null || upperBodyLayerIndex == -1) return;
+        if (weaponController != null && !weaponController.IsArmed()) return;
+
+        string targetState = isAiming ? aimStateName : holdStateName;
+        animator.CrossFadeInFixedTime(targetState, aimBlendDuration, upperBodyLayerIndex);
+    }
+
     private void HandleFired()
     {
-        if (animator == null) return;
+        if (animator == null || upperBodyLayerIndex == -1) return;
 
         animator.SetTrigger(shootTriggerName);
+
+        if (returnAfterShootCoroutine != null)
+            StopCoroutine(returnAfterShootCoroutine);
+
+        returnAfterShootCoroutine = StartCoroutine(ReturnToBaseStateAfterShoot());
+    }
+
+    private IEnumerator ReturnToBaseStateAfterShoot()
+    {
+        yield return new WaitForSeconds(0.06f);
+
+        if (animator == null || upperBodyLayerIndex == -1) yield break;
+
+        AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(upperBodyLayerIndex);
+        float remainingTime = Mathf.Max(0f, stateInfo.length - 0.12f);
+
+        yield return new WaitForSeconds(remainingTime);
+
+        string targetState = isAiming ? aimStateName : holdStateName;
+        animator.CrossFadeInFixedTime(targetState, 0.1f, upperBodyLayerIndex);
+        returnAfterShootCoroutine = null;
     }
 
     private void UpdateIKWeight(bool isArmed)
