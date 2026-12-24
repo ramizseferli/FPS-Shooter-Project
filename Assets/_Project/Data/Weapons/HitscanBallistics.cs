@@ -54,6 +54,12 @@ namespace RS.Weapons
                     if (logHits)
                         Debug.Log($"[Hit] {hit.collider.name} | Məsafə: {hit.distance:F1}m | Zərər: {data.damage}");
 
+                    if (hit.rigidbody != null && !hit.rigidbody.isKinematic && data.impactForce > 0f)
+                    {
+                        Vector3 forceDir = (ray.direction + Vector3.up * 0.25f).normalized;
+                        hit.rigidbody.AddForceAtPosition(forceDir * data.impactForce, hit.point, ForceMode.Impulse);
+                    }
+
                     if (optionalImpactPrefab != null)
                     {
                         GameObject fx = Instantiate(optionalImpactPrefab, hit.point + hit.normal * 0.005f,

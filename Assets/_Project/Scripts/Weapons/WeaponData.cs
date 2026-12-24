@@ -34,6 +34,7 @@ namespace RS.Weapons
         public float range = 100f;
         public float hipSpreadDegrees = 1.5f;
         public float adsSpreadDegrees = 0.2f;
+        public float impactForce = 4f;
 
         [Header("Ammo & Reload")]
         public int magazineSize = 15;

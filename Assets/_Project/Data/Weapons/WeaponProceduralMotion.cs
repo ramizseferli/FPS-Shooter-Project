@@ -24,7 +24,7 @@ namespace RS.Weapons
             Velocity = Vector3.zero;
         }
     }
-
+    [DefaultExecutionOrder(50)]
     public class WeaponProceduralMotion : MonoBehaviour
     {
         [Header("References")]
@@ -172,7 +172,7 @@ namespace RS.Weapons
             _cameraRotSpring.AddImpulse(cRotKick * cScale);
         }
 
-        private void LateUpdate()
+        private void Update()
         {
             WeaponData data = weaponSystem != null ? weaponSystem.CurrentData : null;
             if (data == null) return;
